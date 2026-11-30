@@ -16,8 +16,11 @@ return {
           },
           actions = {
             -- Drop the search and return to the tree, leaving the explorer open.
+            -- input:set only rewrites the buffer without firing TextChanged,
+            -- so run find to leave search mode and rebuild the tree.
             explorer_clear_search = function(picker)
               picker.input:set("", "")
+              picker:find()
               vim.cmd.stopinsert()
               picker:focus("list")
             end,
