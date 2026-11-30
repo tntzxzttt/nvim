@@ -18,6 +18,9 @@ return {
             list = {
               keys = {
                 ["R"] = "explorer_update",
+                -- The picker default maps <Esc> to cancel, which closes the
+                -- explorer. Keep it open; close it with q or <leader>e.
+                ["<Esc>"] = false,
               },
             },
           },
