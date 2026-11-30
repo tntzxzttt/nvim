@@ -1,3 +1,7 @@
+-- The file under the explorer cursor when a search started, per picker, so
+-- cancelling the search can put the cursor back on it.
+local search_origin = setmetatable({}, { __mode = "k" }) ---@type table<snacks.Picker, string>
+
 return {
   "folke/snacks.nvim",
   ---@type snacks.Config
@@ -14,10 +18,49 @@ return {
             "**/.DS_Store",
             "**/*.sock",
           },
+          -- Entering the input with no pattern starts a new search; remember
+          -- where the cursor was. Re-entering it mid-search keeps the origin.
+          on_show = function(picker)
+            picker.input.win:on("WinEnter", function()
+              if picker.input:get() == "" then
+                local item = picker:current()
+                search_origin[picker] = item and item.file
+              end
+            end, { buf = true })
+          end,
+          actions = {
+            -- Drop the search and return to the tree, leaving the explorer open.
+            -- input:set only rewrites the buffer without firing TextChanged,
+            -- so run find to leave search mode and rebuild the tree.
+            explorer_clear_search = function(picker)
+              local origin = search_origin[picker]
+              picker.input:set("", "")
+              vim.cmd.stopinsert()
+              picker:focus("list")
+              picker:find({
+                on_done = function()
+                  for item, idx in picker:iter() do
+                    if item.file == origin then
+                      picker.list:view(idx)
+                      return
+                    end
+                  end
+                end,
+              })
+            end,
+          },
           win = {
+            -- The picker default maps <Esc> to cancel in normal mode, which
+            -- closes the explorer. Keep it open; close it with q or <leader>e.
+            input = {
+              keys = {
+                ["<Esc>"] = { "explorer_clear_search", mode = { "n", "i" } },
+              },
+            },
             list = {
               keys = {
                 ["R"] = "explorer_update",
+                ["<Esc>"] = false,
               },
             },
           },
