@@ -14,12 +14,20 @@ return {
             "**/.DS_Store",
             "**/*.sock",
           },
+          actions = {
+            -- Drop the search and return to the tree, leaving the explorer open.
+            explorer_clear_search = function(picker)
+              picker.input:set("", "")
+              vim.cmd.stopinsert()
+              picker:focus("list")
+            end,
+          },
           win = {
             -- The picker default maps <Esc> to cancel in normal mode, which
             -- closes the explorer. Keep it open; close it with q or <leader>e.
             input = {
               keys = {
-                ["<Esc>"] = false,
+                ["<Esc>"] = { "explorer_clear_search", mode = { "n", "i" } },
               },
             },
             list = {
