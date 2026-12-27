@@ -50,17 +50,19 @@ return {
             end,
           },
           win = {
-            -- The picker default maps <Esc> to cancel in normal mode, which
-            -- closes the explorer. Keep it open; close it with q or <leader>e.
+            -- The picker defaults map <Esc> and q to cancel in normal mode, which
+            -- closes the explorer. Keep it open; close the window itself (e.g. :q).
             input = {
               keys = {
                 ["<Esc>"] = { "explorer_clear_search", mode = { "n", "i" } },
+                ["q"] = "explorer_clear_search",
               },
             },
             list = {
               keys = {
                 ["R"] = "explorer_update",
                 ["<Esc>"] = false,
+                ["q"] = false,
               },
             },
           },
