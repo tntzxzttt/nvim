@@ -372,6 +372,62 @@ return {
         end
       end,
     })
+
+    -- An image opened as a buffer disappears after switching to another file
+    -- and back. snacks.image hides the placement once no window shows the
+    -- buffer, and only show() clears hidden again, which the image buffer
+    -- never calls; while hidden is set, the placeholders are stripped, so the
+    -- image stays blank. Undo that hide when a window shows the buffer again.
+    -- Inline placements (images in documents) are left out: snacks.image
+    -- shows them again on CursorMoved, after hiding the one under the cursor.
+    -- hide and state are looked up on each call, so placements created
+    -- before this patch are covered too.
+    -- Upstream: folke/snacks.nvim#3011, fixed by the unmerged #3012; drop this
+    -- once that lands.
+    vim.api.nvim_create_autocmd("User", {
+      pattern = "VeryLazy",
+      once = true,
+      callback = function()
+        local ok, err = pcall(function()
+          local Placement = require("snacks.image.placement")
+          local hide, state = Placement.hide, Placement.state
+          assert(type(hide) == "function", "snacks.image.placement.hide is missing")
+          assert(type(state) == "function", "snacks.image.placement.state is missing")
+          assert(type(Placement.wins) == "function", "snacks.image.placement.wins is missing")
+
+          local no_wins = setmetatable({}, { __mode = "k" }) ---@type table<snacks.image.Placement, true>
+
+          Placement.hide = function(self)
+            if not self.hidden and not self.opts.inline and #self:wins() == 0 then
+              no_wins[self] = true
+            end
+
+            return hide(self)
+          end
+
+          -- update() compares this state with the cached one, so returning
+          -- hidden = false makes it render the placeholders again.
+          Placement.state = function(self)
+            if no_wins[self] and #self:wins() > 0 then
+              no_wins[self] = nil
+              self.hidden = false
+            end
+
+            return state(self)
+          end
+        end)
+
+        if not ok then
+          vim.notify(
+            ("Patching snacks.image failed, so an image buffer may stay blank after switching back to it.\nsnacks internals may have changed: %s"):format(
+              err
+            ),
+            vim.log.levels.ERROR,
+            { title = "snacks image hidden patch" }
+          )
+        end
+      end,
+    })
   end,
   keys = {
     {
